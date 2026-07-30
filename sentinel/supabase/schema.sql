@@ -97,12 +97,12 @@ CREATE POLICY "Users can view analytics for own resumes"
     )
   );
 
--- INSERT is handled server-side via the service-role key (/api/track route).
--- This policy exists as a fallback; the admin client bypasses RLS anyway.
-CREATE POLICY "Allow anonymous inserts"
-  ON public.analytics_events
-  FOR INSERT
-  WITH CHECK (true);
+-- INSERT is handled exclusively server-side via the service-role key (/api/track route).
+-- The service-role client bypasses RLS automatically. Anonymous client direct inserts are
+-- restricted to prevent database tampering and fake event injection.
+--
+-- Remove legacy permissive policy if present:
+-- DROP POLICY IF EXISTS "Allow anonymous inserts" ON public.analytics_events;
 
 -- Only the resume owner can delete analytics events
 CREATE POLICY "Users can delete analytics for own resumes"
@@ -164,3 +164,9 @@ CREATE POLICY "Users can delete own resume files"
 -- Add browser & os columns to analytics_events (if not already present):
 --   ALTER TABLE public.analytics_events ADD COLUMN IF NOT EXISTS browser TEXT;
 --   ALTER TABLE public.analytics_events ADD COLUMN IF NOT EXISTS os TEXT;
+--
+-- GDPR Compliance Migration: Anonymize existing raw IP addresses (zero out host octets):
+--   UPDATE public.analytics_events
+---     SET ip_address = set_masklen(ip_address, 24)::inet
+---     WHERE ip_address IS NOT NULL AND family(ip_address) = 4;
+

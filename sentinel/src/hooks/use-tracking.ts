@@ -56,6 +56,18 @@ export function useTracking(resumeId: string) {
   const hasFiredRef = useRef(false);
 
   useEffect(() => {
+    // Respect Do Not Track (DNT) & Global Privacy Control (GPC)
+    const isDNT =
+      typeof navigator !== "undefined" &&
+      (navigator.doNotTrack === "1" ||
+        (navigator as unknown as { globalPrivacyControl?: boolean }).globalPrivacyControl === true ||
+        (window as unknown as { doNotTrack?: string }).doNotTrack === "1");
+
+    if (isDNT) {
+      console.log("[Sentinel Privacy] Respecting browser Do Not Track (DNT) / GPC signal. Analytics disabled.");
+      return;
+    }
+
     if (hasFiredRef.current) return;
     hasFiredRef.current = true;
 

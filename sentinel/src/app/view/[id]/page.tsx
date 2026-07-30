@@ -75,12 +75,21 @@ export default async function ViewPage({ params }: ViewPageProps) {
 
       <PdfViewer fileUrl={resume.file_url} resumeId={resume.id} />
 
-      <p className="mt-10 text-xs text-white/20">
-        Tracked by{" "}
-        <a href="/" className="underline hover:text-white/40">
-          Sentinel
-        </a>
-      </p>
+      <footer className="mt-10 text-center text-xs text-zinc-500 max-w-md leading-relaxed">
+        <p>
+          Anonymous viewing analytics (approximate location, browser, dwell time) are logged to inform the resume owner. Respects Do Not Track (DNT).
+        </p>
+        <p className="mt-1.5">
+          Powered by{" "}
+          <a href="/" className="underline text-zinc-400 hover:text-white">
+            Sentinel Vision
+          </a>{" "}
+          &bull;{" "}
+          <a href="/privacy" className="underline text-zinc-400 hover:text-white">
+            Privacy Policy
+          </a>
+        </p>
+      </footer>
     </main>
   );
 }

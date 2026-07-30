@@ -49,6 +49,24 @@ function isRateLimited(ip: string): boolean {
   return entry.count > RATE_MAX_HITS;
 }
 
+/** Anonymize IP address for GDPR compliance (zero host octets) */
+function anonymizeIP(ip: string): string {
+  if (!ip || ip === "127.0.0.1" || ip === "::1") return "127.0.0.1";
+  if (ip.includes(".")) {
+    // IPv4: mask last octet (e.g. 192.168.1.100 -> 192.168.1.0)
+    const parts = ip.split(".");
+    if (parts.length === 4) {
+      parts[3] = "0";
+      return parts.join(".");
+    }
+  } else if (ip.includes(":")) {
+    // IPv6: truncate to first 3 groups
+    const parts = ip.split(":");
+    return parts.slice(0, 3).join(":") + "::";
+  }
+  return ip;
+}
+
 /* ── helpers ──────────────────────────────────────────────── */
 
 /** Parse browser name from User-Agent */
@@ -71,26 +89,39 @@ function parseOS(ua: string): string {
   return "Other";
 }
 
-/** Fetch geo data from ip-api.com (free, no key required, 45 rpm) */
-async function fetchGeo(ip: string): Promise<{
+/** Fetch geo data using secure headers or HTTPS fallback */
+async function fetchGeo(ip: string, req: Request): Promise<{
   city: string | null;
   country: string | null;
 }> {
   try {
+    // 1. Try secure Vercel / Cloudflare edge headers first
+    const headerCity = req.headers.get("x-vercel-ip-city") || req.headers.get("cf-ipcity");
+    const headerCountry = req.headers.get("x-vercel-ip-country") || req.headers.get("cf-ipcountry");
+
+    if (headerCity || headerCountry) {
+      return {
+        city: headerCity ? decodeURIComponent(headerCity) : null,
+        country: headerCountry ? decodeURIComponent(headerCountry) : null,
+      };
+    }
+
     // Skip localhost / private IPs
     if (ip === "127.0.0.1" || ip === "::1" || ip.startsWith("192.168")) {
       return { city: "Localhost", country: "Local" };
     }
-    const res = await fetch(
-      `http://ip-api.com/json/${ip}?fields=status,city,country`,
-      { signal: AbortSignal.timeout(3000) },
-    );
+
+    // 2. Fallback to secure HTTPS API (ipapi.co)
+    const res = await fetch(`https://ipapi.co/${ip}/json/`, {
+      headers: { "User-Agent": "Sentinel-Vision-Analytics/1.0" },
+      signal: AbortSignal.timeout(3000),
+    });
     if (!res.ok) return { city: null, country: null };
     const data = await res.json();
-    if (data.status === "success") {
-      return { city: data.city ?? null, country: data.country ?? null };
-    }
-    return { city: null, country: null };
+    return {
+      city: data.city ?? null,
+      country: data.country_name ?? data.country ?? null,
+    };
   } catch {
     return { city: null, country: null };
   }
@@ -144,6 +175,12 @@ export async function POST(request: Request) {
     }
 
     // ── Initial INSERT ─────────────────────────────────────
+    // Check Do Not Track (DNT) / GPC header
+    const dnt = request.headers.get("dnt") || request.headers.get("x-do-not-track");
+    if (dnt === "1") {
+      return NextResponse.json({ message: "DNT active. Analytics tracking omitted." });
+    }
+
     // Grab the viewer's IP from headers
     const forwarded = request.headers.get("x-forwarded-for");
     const ip = forwarded?.split(",")[0]?.trim() ?? "127.0.0.1";
@@ -171,12 +208,15 @@ export async function POST(request: Request) {
     }
 
     // Geo lookup (non-blocking for speed — we await but with timeout)
-    const geo = await fetchGeo(ip);
+    const geo = await fetchGeo(ip, request);
 
     // Parse UA server-side as a fallback if client didn't send browser/os
     const ua = request.headers.get("user-agent") ?? "";
     const finalBrowser = browser || parseBrowser(ua);
     const finalOS = os || parseOS(ua);
+
+    // Anonymize IP address before inserting into database
+    const anonIp = anonymizeIP(ip);
 
     const { data, error } = await supabaseAdmin
       .from("analytics_events")
@@ -186,7 +226,7 @@ export async function POST(request: Request) {
         device_type: device_type ?? "unknown",
         browser: finalBrowser,
         os: finalOS,
-        ip_address: ip,
+        ip_address: anonIp,
         city: geo.city,
         country: geo.country,
         duration_seconds: duration_seconds ?? 0,

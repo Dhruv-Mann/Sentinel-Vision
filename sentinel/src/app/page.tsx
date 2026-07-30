@@ -147,8 +147,15 @@ export default function Home() {
 
       <footer className="page-frame pb-8">
         <div className="neo-panel-soft flex flex-col gap-2 px-4 py-3 text-xs text-[var(--color-text-muted)] sm:flex-row sm:items-center sm:justify-between">
-          <p>Sentinel Vision</p>
-          <p>Built by Dhruv Mann</p>
+          <p>Sentinel Vision &bull; Built by Dhruv Mann</p>
+          <div className="flex items-center gap-4">
+            <Link href="/privacy" className="hover:text-[var(--color-text-primary)] underline">
+              Privacy Policy
+            </Link>
+            <Link href="/terms" className="hover:text-[var(--color-text-primary)] underline">
+              Terms of Service
+            </Link>
+          </div>
         </div>
       </footer>
     </div>

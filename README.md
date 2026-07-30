@@ -35,10 +35,10 @@ Sentinel embeds invisible tracking into your resume link. When someone opens you
 
 | Feature | Details |
 |---------|---------|
-| **👤 Viewer Identity** | Location, IP address, device type (mobile/desktop/tablet) |
+| **👤 Viewer Identity** | Approximate Location (city/country), anonymized IP subnet, device type |
 | **⏱️ Engagement Time** | Exactly how long they spent reading your resume |
 | **📊 Analytics Dashboard** | Review views, duration, location, and device trends |
-| **🔐 Privacy-First** | No cookies, no personal data collection—just workplace insights |
+| **🛡️ GDPR & CCPA Ready** | IP Anonymization (masked host octets), DNT/GPC opt-out support, Privacy Policy |
 | **📱 Responsive Design** | Track on any device, accessible anywhere |
 | **⏰ Link Expiry** | Set custom expiry (1–7 months) or permanent links |
 | **🛑 Kill Switch** | Instantly terminate any shared link with one click |
@@ -133,11 +133,12 @@ Sentinel embeds invisible tracking into your resume link. When someone opens you
 - Precise time-on-page tracking
 - Identify which sections capture attention
 
-### 🔒 **Privacy & Security**
-- **Row-Level Security** ensures only you see your data
-- **Service-role authentication** for trusted operations
-- Designed to follow privacy-first principles
-- No third-party trackers or ads
+### 🔒 **Privacy, Security & Legal Compliance**
+- **GDPR & CCPA Compliant**: IP addresses are anonymized (host octet zeroed out: `192.168.1.0`) prior to DB storage; zero raw PII persisted.
+- **Do Not Track (DNT) & Global Privacy Control (GPC)**: Respects browser opt-out signals automatically on both client and server.
+- **HTTPS-Only Geolocation**: Resolves location via Vercel/Cloudflare edge headers and secure HTTPS APIs—no cleartext HTTP leaks.
+- **Row-Level Security (RLS)**: Hardened database policies restrict inserts exclusively to authenticated server-side API routes.
+- **Legal Framework**: Published Privacy Policy (`/privacy`), Terms of Service (`/terms`), and transparent viewer notices.
 
 ### ⏰ **Link Expiry & Kill Switch**
 - Set link lifetime from 1–7 months, or permanent
@@ -233,6 +234,8 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 src/
 ├── app/                              # Next.js App Router
 │   ├── page.tsx                      # Hero landing page
+│   ├── privacy/page.tsx              # GDPR/CCPA Privacy Policy
+│   ├── terms/page.tsx                # Terms of Service
 │   ├── auth/
 │   │   └── callback/route.ts         # Auth callback handler
 │   ├── login/page.tsx                # Sign in/sign up/recovery flows
@@ -240,9 +243,9 @@ src/
 │   │   ├── page.tsx                  # Dashboard with analytics stats
 │   │   ├── layout.tsx                # Authenticated layout wrapper
 │   │   └── resume/[id]/page.tsx      # Per-resume analytics detail
-│   ├── view/[id]/page.tsx            # Public resume viewer (+ expiry check)
+│   ├── view/[id]/page.tsx            # Public resume viewer (+ privacy footer & expiry check)
 │   └── api/
-│       └── track/route.ts            # Tracking beacon endpoint
+│       └── track/route.ts            # Tracking beacon endpoint (anonymized IP + DNT)
 │
 ├── components/
 │   ├── navbar.tsx                    # Main navigation header
