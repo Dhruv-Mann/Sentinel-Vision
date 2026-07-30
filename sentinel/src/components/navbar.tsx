@@ -20,15 +20,28 @@ export default function Navbar() {
   ];
 
   useEffect(() => {
+    let mounted = true;
     supabase.auth.getUser().then(({ data }) => {
-      setEmail(data.user?.email ?? null);
+      if (mounted) setEmail(data.user?.email ?? null);
     });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (mounted) setEmail(session?.user?.email ?? null);
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setUserMenuOpen(false);
+        setMobileMenuOpen(false);
       }
     }
 
@@ -38,13 +51,13 @@ export default function Navbar() {
 
   async function handleSignOut() {
     await supabase.auth.signOut();
-    router.push("/login");
+    window.location.href = "/login";
   }
 
   const initial = email ? email.charAt(0).toUpperCase() : "?";
 
   return (
-    <nav className="page-frame pt-4">
+    <nav className="page-frame pt-4" ref={menuRef}>
       <div className="neo-panel px-3 py-3 sm:px-4">
         <div className="flex items-center justify-between gap-3">
           <Link href="/" className="inline-flex items-center gap-2">
@@ -88,7 +101,7 @@ export default function Navbar() {
               {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
 
-            <div className="relative hidden md:block" ref={menuRef}>
+            <div className="relative hidden md:block">
               <button
                 type="button"
                 onClick={() => setUserMenuOpen((open) => !open)}

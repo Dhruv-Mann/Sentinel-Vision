@@ -30,6 +30,15 @@ function isPasswordValid(pw: string): boolean {
   return PASSWORD_RULES.every((rule) => rule(pw));
 }
 
+function getTargetUrl(): string {
+  if (typeof window !== "undefined") {
+    const params = new URLSearchParams(window.location.search);
+    const next = params.get("next");
+    if (next && next.startsWith("/")) return next;
+  }
+  return "/dashboard";
+}
+
 export default function LoginPage() {
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
@@ -54,7 +63,7 @@ export default function LoginPage() {
       return;
     }
 
-    window.location.href = "/dashboard";
+    window.location.href = getTargetUrl();
   }
 
   async function handleSignUp(e: FormEvent) {
@@ -99,7 +108,7 @@ export default function LoginPage() {
       return;
     }
 
-    window.location.href = "/dashboard";
+    window.location.href = getTargetUrl();
   }
 
   async function handleForgot(e: FormEvent) {
@@ -157,7 +166,7 @@ export default function LoginPage() {
       return;
     }
 
-    window.location.href = "/dashboard";
+    window.location.href = getTargetUrl();
   }
 
   function goTo(target: Mode) {
