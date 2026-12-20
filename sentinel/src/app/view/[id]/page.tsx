@@ -1,95 +1,91 @@
+import { cache } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import MessagePage from "@/components/message-page";
+import ResumeViewer from "@/components/resume-viewer";
+import { isExpired } from "@/lib/format";
+import { isUuid } from "@/lib/slug";
+import { RESUME_BUCKET, resumeStoragePath } from "@/lib/storage-path";
 import { supabaseAdmin } from "@/lib/supabase-admin";
-import PdfViewer from "@/components/pdf-viewer";
+
+/** How long the private file URL works. It is created again on every visit. */
+const FILE_URL_TTL_SECONDS = 10 * 60;
 
 interface ViewPageProps {
   params: Promise<{ id: string }>;
 }
 
+/** Look a resume up by id or slug. cache() lets the page and its metadata share one query. */
+const getResume = cache(async (idOrSlug: string) => {
+  const { data, error } = await supabaseAdmin
+    .from("resumes")
+    .select("id, user_id, file_url, title, expires_at")
+    .eq(isUuid(idOrSlug) ? "id" : "slug", idOrSlug.toLowerCase())
+    .maybeSingle();
+  // A database failure is not "not found". Let the error page handle it.
+  if (error) throw new Error(`Resume lookup failed: ${error.message}`);
+  return data;
+});
+
+export async function generateMetadata({ params }: ViewPageProps): Promise<Metadata> {
+  const resume = await getResume((await params).id);
+  return {
+    title: resume && !isExpired(resume.expires_at) ? { absolute: resume.title } : "Resume",
+    description: "A resume shared with Sentinel Vision.",
+    robots: { index: false, follow: false },
+  };
+}
+
 /**
- * Public resume viewer page (Server Component).
+ * Public resume page, open to anyone with the link.
  *
- * Route: /view/:id
- * - Accepts both a UUID or a custom slug.
- * - Uses the admin (service-role) client so unauthenticated recruiters
- *   can fetch resume metadata (RLS restricts anon reads).
- * - Returns 404 if the resume doesn't exist.
+ * It runs on the server with the service-role key, so the checks here are the
+ * access control: the resume must exist and not have expired, and its file must
+ * be in its owner's folder. Only then is a short-lived file URL created.
  */
 export default async function ViewPage({ params }: ViewPageProps) {
-  const { id } = await params;
+  const resume = await getResume((await params).id);
+  if (!resume) notFound();
 
-  // Check if id is a UUID (simple regex check)
-  const isUUID =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
-
-  let resume: { id: string; file_url: string; title: string; expires_at: string | null } | null = null;
-
-  if (isUUID) {
-    const { data } = await supabaseAdmin
-      .from("resumes")
-      .select("id, file_url, title, expires_at")
-      .eq("id", id)
-      .single();
-    resume = data;
-  }
-
-  // Fallback: try slug lookup
-  if (!resume) {
-    const { data } = await supabaseAdmin
-      .from("resumes")
-      .select("id, file_url, title, expires_at")
-      .eq("slug", id)
-      .single();
-    resume = data;
-  }
-
-  if (!resume) {
-    notFound();
-  }
-
-  // Check link expiry
-  if (resume.expires_at && new Date(resume.expires_at) <= new Date()) {
+  if (isExpired(resume.expires_at)) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center bg-neutral-950 px-6 text-center">
-        <h1 className="text-4xl font-extrabold tracking-tight text-zinc-100">
-          Link Expired
-        </h1>
-        <p className="mt-3 text-lg text-zinc-500">
-          This resume link is no longer active. Please contact the owner for a new link.
-        </p>
-        <a
-          href="/"
-          className="mt-8 inline-flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-5 py-2.5 text-sm font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-zinc-100"
-        >
-          Go Home
-        </a>
-      </main>
+      <MessagePage
+        title="This link no longer works"
+        text="It expired, or its owner turned it off. Ask them for a new one if you still need the resume."
+      />
+    );
+  }
+
+  const path = resumeStoragePath(resume.file_url, resume.user_id);
+  const { data: file } = path
+    ? await supabaseAdmin.storage.from(RESUME_BUCKET).createSignedUrl(path, FILE_URL_TTL_SECONDS)
+    : { data: null };
+
+  if (!file) {
+    console.error("No readable file for resume", resume.id);
+    return (
+      <MessagePage
+        title="This resume can't be shown"
+        text="Its file is missing. Let the person who sent you the link know, so they can upload it again."
+      />
     );
   }
 
   return (
-    <main className="min-h-screen bg-neutral-950 flex flex-col items-center justify-start px-4 py-10">
-      <h1 className="mb-6 text-lg font-medium text-white/80 tracking-tight">
-        {resume.title}
-      </h1>
-
-      <PdfViewer fileUrl={resume.file_url} resumeId={resume.id} />
-
-      <footer className="mt-10 text-center text-xs text-zinc-500 max-w-md leading-relaxed">
-        <p>
-          Anonymous viewing analytics (approximate location, browser, dwell time) are logged to inform the resume owner. Respects Do Not Track (DNT).
+    <main className="px-3 pb-10 pt-6 sm:px-6">
+      <div className="mx-auto max-w-[850px]">
+        <h1 className="break-words text-2xl">{resume.title}</h1>
+        <p className="mt-2 text-sm leading-relaxed text-muted">
+          The owner sees that this was opened: the time, approximate location, type of device and how
+          long it was on screen. Not your name or IP address.{" "}
+          <Link href="/privacy" target="_blank" className="text-link">How this works</Link>
         </p>
-        <p className="mt-1.5">
-          Powered by{" "}
-          <a href="/" className="underline text-zinc-400 hover:text-white">
-            Sentinel Vision
-          </a>{" "}
-          &bull;{" "}
-          <a href="/privacy" className="underline text-zinc-400 hover:text-white">
-            Privacy Policy
-          </a>
+        <ResumeViewer fileUrl={file.signedUrl} resumeId={resume.id} />
+        <p className="mt-8 text-center text-sm text-muted">
+          Shared with <Link href="/" className="text-link">Sentinel Vision</Link>
         </p>
-      </footer>
+      </div>
     </main>
   );
 }

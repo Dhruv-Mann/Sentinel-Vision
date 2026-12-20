@@ -1,163 +1,145 @@
-"use client";
-
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Github, ShieldCheck, Upload, Link2, BarChart3, UserRound } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 
 const STEPS = [
   {
-    icon: Upload,
-    title: "Upload",
-    text: "Drop your PDF once. Sentinel hosts it and keeps it ready to share.",
+    title: "Upload your PDF",
+    text: "It is stored privately. Nobody can reach the file except through your link.",
   },
   {
-    icon: Link2,
-    title: "Share",
-    text: "Send one controlled link. Set custom slugs and expiry when needed.",
+    title: "Send the link",
+    text: "Pick a readable address, set a date for it to stop working, or turn it off whenever you like.",
   },
   {
-    icon: BarChart3,
-    title: "Track",
-    text: "See views, attention time, and simple activity trends in one place.",
+    title: "Check your copy",
+    text: "Each time the resume is opened, your dashboard shows when, roughly where, on what device and for how long.",
   },
 ];
 
+const RECORDED = ["Date and time", "City and country", "Browser, system and type of device", "Time the page was on screen"];
+const NOT_RECORDED = ["Who they are", "Their IP address", "Anything they do on other sites", "Anyone whose browser asks not to be tracked"];
+
+const EXAMPLE_OPENS = [
+  { place: "Bengaluru, India", device: "Chrome on Windows", time: "2m 14s" },
+  { place: "Dublin, Ireland", device: "Safari on iOS", time: "38s" },
+  { place: "Pune, India", device: "Edge on Windows", time: "1m 05s" },
+];
+
 export default function Home() {
-  const [isSignedIn, setIsSignedIn] = useState(false);
-  const [authReady, setAuthReady] = useState(false);
-
-  useEffect(() => {
-    let mounted = true;
-
-    supabase.auth.getUser().then(({ data }) => {
-      if (!mounted) return;
-      setIsSignedIn(Boolean(data.user));
-      setAuthReady(true);
-    });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!mounted) return;
-      setIsSignedIn(Boolean(session?.user));
-      setAuthReady(true);
-    });
-
-    return () => {
-      mounted = false;
-      subscription.unsubscribe();
-    };
-  }, []);
-
   return (
-    <div className="min-h-screen">
-      <nav className="page-frame pt-5">
-        <div className="neo-panel flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
-          <Link href="/" className="inline-flex items-center gap-2.5">
-            <span className="inline-flex h-9 w-9 items-center justify-center border-2 border-[var(--color-border-main)] bg-[var(--color-accent)] text-white">
-              <ShieldCheck className="h-4 w-4" />
-            </span>
-            <span>
-              <span className="block text-sm font-extrabold tracking-tight">Sentinel Vision</span>
-              <span className="neo-label text-[var(--color-text-muted)]">resume analytics</span>
-            </span>
-          </Link>
+    <>
+      <SiteHeader />
 
-          <div className="flex items-center gap-2">
-            <Link
-              href="/dashboard"
-              className="neo-panel-soft px-3 py-2 text-xs font-semibold transition-colors hover:bg-[var(--color-bg-hover)]"
-            >
-              Dashboard
-            </Link>
-            {!authReady ? (
-              <span
-                aria-hidden="true"
-                className="inline-flex h-9 w-9 animate-pulse items-center justify-center border-2 border-[var(--color-border-main)] bg-[var(--color-bg-card-solid)]"
-              />
-            ) : isSignedIn ? (
-              <Link
-                href="/dashboard"
-                title="Profile"
-                aria-label="Open profile"
-                className="inline-flex h-9 w-9 items-center justify-center border-2 border-[var(--color-border-main)] bg-[var(--color-bg-card-solid)] shadow-[3px_3px_0_var(--color-border-main)] transition-transform hover:-translate-y-0.5"
-              >
-                <UserRound className="h-4 w-4" />
-              </Link>
-            ) : (
-              <Link
-                href="/login"
-                className="inline-flex items-center gap-1.5 border-2 border-[var(--color-border-main)] bg-[var(--color-accent)] px-3 py-2 text-xs font-extrabold text-white shadow-[3px_3px_0_var(--color-border-main)] transition-transform hover:-translate-y-0.5"
-              >
-                Sign In
-              </Link>
-            )}
+      <main>
+        <section className="frame grid items-center gap-12 pb-20 pt-8 lg:grid-cols-[5fr_6fr] lg:gap-10 lg:pb-28 lg:pt-14">
+          <div>
+            <h1 className="text-[clamp(2.6rem,6.5vw,4.5rem)] leading-[0.98] tracking-[-0.03em]">
+              Send your resume. Keep the yellow copy.
+            </h1>
+            <p className="mt-6 max-w-md text-lg leading-relaxed text-muted">
+              Sentinel turns your PDF into a link and keeps a record of each time it is opened, so
+              you are not left guessing whether anyone looked.
+            </p>
+            <div className="mt-8">
+              <Link href="/login?mode=signup" className="btn btn-primary">Create a free account</Link>
+            </div>
           </div>
-        </div>
-      </nav>
 
-      <main className="page-frame section-gap">
-        <section className="neo-panel animate-fade-up px-5 py-8 sm:px-8 sm:py-10">
-          <h1 className="hero-title max-w-3xl">Know what happens after you share your resume.</h1>
-          <p className="mt-4 max-w-2xl text-sm leading-7 text-[var(--color-text-secondary)] sm:text-base">
-            Sentinel gives you a clear signal loop: upload a resume, share one link, and read
-            engagement without noise.
-          </p>
+          <Copies />
+        </section>
 
-          <div className="mt-7 flex flex-wrap items-center gap-3">
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center gap-2 border-2 border-[var(--color-border-main)] bg-[var(--color-accent)] px-5 py-3 text-sm font-extrabold text-white shadow-[4px_4px_0_var(--color-border-main)] transition-transform hover:-translate-y-0.5"
-            >
-              Open Dashboard
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            <a
-              href="https://github.com/Dhruv-Mann/Sentinel-Vision"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 border-2 border-[var(--color-border-main)] bg-[var(--color-bg-card-solid)] px-5 py-3 text-sm font-bold shadow-[4px_4px_0_var(--color-border-main)] transition-transform hover:-translate-y-0.5"
-            >
-              <Github className="h-4 w-4" />
-              View GitHub
-            </a>
+        <section className="bg-sheet py-16 sm:py-20">
+          <div className="frame">
+            <h2 className="text-3xl">How it works</h2>
+            <ol className="mt-8 grid gap-8 md:grid-cols-3">
+              {STEPS.map((step, i) => (
+                <li key={step.title} className="border-t-2 border-ink pt-4">
+                  <h3 className="text-xl">
+                    {i + 1}. {step.title}
+                  </h3>
+                  <p className="mt-2 leading-relaxed text-muted">{step.text}</p>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
-        <section className="mt-8">
-          <div className="mb-4 flex items-center justify-between gap-2">
-            <p className="neo-label text-[var(--color-text-secondary)]">how it works</p>
-            <p className="text-xs font-semibold text-[var(--color-text-muted)]">3 simple steps</p>
+        <section className="frame grid gap-10 py-16 sm:py-20 lg:grid-cols-[5fr_6fr]">
+          <div>
+            <h2 className="text-3xl">What gets recorded</h2>
+            <p className="mt-4 max-w-md leading-relaxed text-muted">
+              Enough to know your resume was read, not enough to identify the reader. Everyone who
+              opens your link sees a short notice saying so.
+            </p>
           </div>
-
-          <div className="grid gap-4 md:grid-cols-3">
-            {STEPS.map((step) => (
-              <article key={step.title} className="neo-panel-soft bg-[var(--color-bg-card-solid)] p-5">
-                <span className="mb-4 inline-flex h-10 w-10 items-center justify-center border-2 border-[var(--color-border-main)] bg-[var(--color-bg-page)]">
-                  <step.icon className="h-4 w-4" />
-                </span>
-                <h2 className="text-lg font-extrabold tracking-tight">{step.title}</h2>
-                <p className="mt-2 text-sm leading-6 text-[var(--color-text-secondary)]">{step.text}</p>
-              </article>
-            ))}
+          <div className="grid gap-8 sm:grid-cols-2">
+            <FactList title="On your copy" items={RECORDED} />
+            <FactList title="Never recorded" items={NOT_RECORDED} />
           </div>
         </section>
       </main>
 
-      <footer className="page-frame pb-8">
-        <div className="neo-panel-soft flex flex-col gap-2 px-4 py-3 text-xs text-[var(--color-text-muted)] sm:flex-row sm:items-center sm:justify-between">
-          <p>Sentinel Vision &bull; Built by Dhruv Mann</p>
-          <div className="flex items-center gap-4">
-            <Link href="/privacy" className="hover:text-[var(--color-text-primary)] underline">
-              Privacy Policy
-            </Link>
-            <Link href="/terms" className="hover:text-[var(--color-text-primary)] underline">
-              Terms of Service
-            </Link>
-          </div>
+      <SiteFooter />
+    </>
+  );
+}
+
+function FactList({ title, items }: { title: string; items: string[] }) {
+  return (
+    <div>
+      <h3 className="text-xl">{title}</h3>
+      <ul className="mt-3">
+        {items.map((item) => (
+          <li key={item} className="border-t border-rule py-2.5 text-muted">{item}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The resume you send, with the record you keep sliding out from under it. */
+function Copies() {
+  return (
+    <figure>
+      <div className="relative mx-auto flex max-w-xl flex-col sm:block sm:h-[29rem]">
+        <div
+          aria-hidden="true"
+          className="relative z-10 w-[82%] rounded-[3px] bg-white p-6 text-carbon shadow-sheet sm:absolute sm:left-0 sm:top-0 sm:h-[26rem] sm:w-[53%]"
+        >
+          <p className="text-2xl font-bold leading-none tracking-tight [font-stretch:82%]">Maya Rao</p>
+          <p className="mt-1.5 text-sm">Product designer, Bengaluru</p>
+          <ResumeBlock title="Experience" lines={["Senior designer, Fieldnote", "Rebuilt onboarding for 40,000 teams", "Designer, Parcel & Co.", "Led the courier app from sketch to launch"]} />
+          <ResumeBlock title="Education" lines={["B.Des, NID Ahmedabad"]} />
+          <ResumeBlock title="Skills" lines={["Research, prototyping, Figma, HTML"]} />
         </div>
-      </footer>
+
+        <div className="pull-copy -mt-6 ml-[10%] rounded-[3px] bg-canary px-5 pb-5 pt-11 text-carbon shadow-sheet [--pull-x:-6%] [--pull-y:-40%] sm:absolute sm:right-0 sm:top-14 sm:ml-0 sm:mt-0 sm:h-[24rem] sm:w-[56%] sm:rotate-[1.5deg] sm:pl-[14%] sm:pt-6 sm:[--pull-x:-60%] sm:[--pull-y:-6%]">
+          <p className="text-xl font-bold leading-tight tracking-tight [font-stretch:82%]">Opened 3 times</p>
+          <ul className="mt-4">
+            {EXAMPLE_OPENS.map((open) => (
+              <li key={open.place} className="border-t border-carbon/30 py-3 text-sm leading-snug">
+                <span className="flex justify-between gap-3 font-semibold">
+                  {open.place}
+                  <span className="whitespace-nowrap">{open.time}</span>
+                </span>
+                {open.device}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <figcaption className="mt-4 text-center text-sm text-muted">An example resume and its record</figcaption>
+    </figure>
+  );
+}
+
+function ResumeBlock({ title, lines }: { title: string; lines: string[] }) {
+  return (
+    <div className="mt-4 border-t border-carbon/25 pt-2 text-[0.8125rem] leading-snug">
+      <p className="font-bold">{title}</p>
+      {lines.map((line) => (
+        <p key={line} className="mt-1">{line}</p>
+      ))}
     </div>
   );
 }

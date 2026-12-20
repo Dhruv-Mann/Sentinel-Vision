@@ -1,23 +1,18 @@
 import type { NextConfig } from "next";
 
+// The Content-Security-Policy needs a fresh nonce per request: see src/proxy.ts.
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+];
+
 const nextConfig: NextConfig = {
-  // Allow Supabase storage images/PDFs
-  images: {
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "**.supabase.co",
-      },
-    ],
-  },
-  // Turbopack is default in Next.js 16
-  turbopack: {},
-  // canvas alias for react-pdf (webpack / production build only)
-  webpack: (config) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (config.resolve as any).alias.canvas = false;
-    return config;
-  },
+  poweredByHeader: false,
+  headers: async () => [{ source: "/:path*", headers: securityHeaders }],
 };
 
 export default nextConfig;

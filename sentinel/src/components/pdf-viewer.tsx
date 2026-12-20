@@ -1,14 +1,27 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 import { useTracking } from "@/hooks/use-tracking";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 
-// Configure the PDF.js worker via CDN to avoid Next.js build issues
-pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+// Bundled with the app. Loading it from a CDN would run third-party code on
+// this page and send every viewer's IP address to that CDN.
+pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+  "pdfjs-dist/build/pdf.worker.min.mjs",
+  import.meta.url,
+).toString();
+
+// Outside the component: a new object on each render would reload the PDF.
+const PDF_OPTIONS = {
+  cMapUrl: "/pdfjs/cmaps/",
+  standardFontDataUrl: "/pdfjs/standard_fonts/",
+  wasmUrl: "/pdfjs/wasm/",
+  // One request up front, so nothing is fetched after the signed URL expires.
+  disableRange: true,
+};
 
 interface PdfViewerProps {
   fileUrl: string;
@@ -16,81 +29,75 @@ interface PdfViewerProps {
 }
 
 export default function PdfViewer({ fileUrl, resumeId }: PdfViewerProps) {
-  const [isLoading, setIsLoading] = useState(true);
-  const [numPages, setNumPages] = useState(0);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState<number>();
+  const [pageCount, setPageCount] = useState(0);
   const [pageNumber, setPageNumber] = useState(1);
 
-  // Silent analytics – fires once, heartbeats every 5 s
   useTracking(resumeId);
 
-  const onLoadSuccess = useCallback(
-    ({ numPages: total }: { numPages: number }) => {
-      setNumPages(total);
-      setIsLoading(false);
-    },
-    [],
-  );
+  // Fit the page to the screen, including when a phone is turned.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
 
-  const prevPage = () => setPageNumber((p) => Math.max(1, p - 1));
-  const nextPage = () => setPageNumber((p) => Math.min(numPages, p + 1));
+  const placeholder = <div className="placeholder aspect-[1/1.3] w-full" />;
 
   return (
-    <div className="flex flex-col items-center w-full">
-      {isLoading && (
-        <div className="flex items-center justify-center py-20">
-          <div className="h-10 w-10 animate-spin rounded-full border-4 border-white/20 border-t-white" />
-          <span className="ml-3 text-white/70 text-sm">
-            Loading resume&hellip;
-          </span>
-        </div>
-      )}
-
+    <div ref={containerRef} className="mt-6">
       <Document
         file={fileUrl}
-        onLoadSuccess={onLoadSuccess}
-        onLoadError={(err) => {
-          console.error("PDF load error:", err);
-          setIsLoading(false);
-        }}
-        loading={null} // we handle loading ourselves above
-        className="w-full max-w-[800px]"
+        options={PDF_OPTIONS}
+        onLoadSuccess={({ numPages }) => setPageCount(numPages)}
+        onLoadError={(error) => console.error("PDF load error:", error)}
+        loading={placeholder}
+        externalLinkTarget="_blank"
+        externalLinkRel="noopener noreferrer"
+        error={
+          <div role="alert" className="sheet p-8 text-center">
+            <p className="font-semibold">The resume didn&apos;t load</p>
+            <p className="mt-1 text-muted">Reload the page to try again.</p>
+          </div>
+        }
       >
-        {!isLoading && (
+        {width && (
           <Page
             pageNumber={pageNumber}
-            width={800}
-            className="mx-auto shadow-2xl rounded-lg overflow-hidden"
+            width={width}
+            loading={placeholder}
+            className="overflow-hidden rounded-[3px] shadow-sheet"
           />
         )}
       </Document>
 
-      {/* Page navigation */}
-      {!isLoading && numPages > 1 && (
-        <div className="mt-6 flex items-center gap-4">
+      {pageCount > 1 && (
+        <nav aria-label="Pages" className="mt-5 flex items-center justify-center gap-4">
           <button
             type="button"
-            onClick={prevPage}
+            aria-label="Previous page"
+            onClick={() => setPageNumber((page) => page - 1)}
             disabled={pageNumber <= 1}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-800 text-zinc-300 transition hover:border-zinc-500 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed"
+            className="btn btn-quiet w-11 px-0"
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft className="h-5 w-5" />
           </button>
-
-          <span className="text-sm font-medium text-zinc-400">
-            <span className="text-zinc-100">{pageNumber}</span>
-            {" / "}
-            {numPages}
+          <span aria-live="polite" className="text-sm font-semibold tabular-nums">
+            Page {pageNumber} of {pageCount}
           </span>
-
           <button
             type="button"
-            onClick={nextPage}
-            disabled={pageNumber >= numPages}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-800 text-zinc-300 transition hover:border-zinc-500 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed"
+            aria-label="Next page"
+            onClick={() => setPageNumber((page) => page + 1)}
+            disabled={pageNumber >= pageCount}
+            className="btn btn-quiet w-11 px-0"
           >
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="h-5 w-5" />
           </button>
-        </div>
+        </nav>
       )}
     </div>
   );

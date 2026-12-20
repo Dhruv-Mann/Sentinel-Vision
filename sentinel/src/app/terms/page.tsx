@@ -1,74 +1,71 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, FileText } from "lucide-react";
+import LegalPage from "@/components/legal-page";
+import { CONTACT_EMAIL } from "@/components/site-chrome";
 
-export const metadata = {
-  title: "Terms of Service – Sentinel Vision",
-  description: "Terms of Service governing the use of Sentinel Vision resume analytics.",
+export const metadata: Metadata = {
+  title: "Terms of service",
+  description: "The rules for using Sentinel Vision.",
 };
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-neutral-950 text-zinc-100">
-      <nav className="page-frame pt-6">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2 text-xs font-semibold text-zinc-300 transition hover:border-zinc-500 hover:text-white"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Home
-        </Link>
-      </nav>
+    <LegalPage title="Terms of service" updated="December 20, 2026">
+      <p>
+        These terms cover your use of Sentinel Vision, a free service run by Dhruv Mann. By creating
+        an account or using the site you agree to them. If you don&apos;t agree, please don&apos;t use it.
+      </p>
 
-      <main className="page-frame max-w-4xl py-10">
-        <div className="flex items-center gap-3">
-          <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-400">
-            <FileText className="h-5 w-5" />
-          </span>
-          <h1 className="text-3xl font-extrabold tracking-tight">Terms of Service</h1>
-        </div>
+      <h2>Your account</h2>
+      <p>
+        You must be at least 16. Keep your password to yourself, because you are responsible for
+        what happens under your account.
+      </p>
 
-        <p className="mt-3 text-xs text-zinc-500">Last updated: July 30, 2026</p>
+      <h2>What you upload</h2>
+      <p>
+        Your documents stay yours. You let us store them and show them to people who open your link,
+        and nothing more. Only upload documents you have the right to share. You may not upload or
+        share anything that:
+      </p>
+      <ul>
+        <li>contains malware, or tries to trick people into giving up passwords or money</li>
+        <li>breaks copyright or a confidentiality agreement</li>
+        <li>contains someone else&apos;s personal information without their permission</li>
+        <li>is illegal where you live or where it is read</li>
+      </ul>
 
-        <section className="mt-8 space-y-8 text-sm text-zinc-300 leading-7">
-          <article>
-            <h2 className="text-lg font-bold text-white mb-2">1. Acceptance of Terms</h2>
-            <p>
-              By accessing or using Sentinel Vision (&quot;Service&quot;), you agree to be bound by these Terms of Service. If you do not agree to these terms, please do not use the Service.
-            </p>
-          </article>
+      <h2>Using view records fairly</h2>
+      <p>
+        View records show that a resume was opened, not by whom. Don&apos;t use them to try to identify,
+        pressure or harass anyone. Don&apos;t tamper with the service, send it fake views, or try to
+        reach other people&apos;s data.
+      </p>
 
-          <article>
-            <h2 className="text-lg font-bold text-white mb-2">2. Acceptable Use Policy</h2>
-            <p className="mb-2">You agree not to upload or share content that:</p>
-            <ul className="list-disc pl-5 space-y-1 text-zinc-400">
-              <li>Contains malware, phishing links, or unauthorized executable code.</li>
-              <li>Infringes on intellectual property rights or confidentiality agreements.</li>
-              <li>Violates applicable local, national, or international privacy laws.</li>
-            </ul>
-          </article>
+      <h2>Ending things</h2>
+      <p>
+        You can delete your resumes at any time, and ask us to delete your account. We may remove
+        content or close accounts that break these terms.
+      </p>
 
-          <article>
-            <h2 className="text-lg font-bold text-white mb-2">3. User Responsibilities</h2>
-            <p>
-              Resume owners are solely responsible for the content uploaded to Sentinel Vision. You warrant that you have the right to distribute uploaded documents and that doing so does not violate third-party rights.
-            </p>
-          </article>
+      <h2>No guarantees</h2>
+      <p>
+        The service is provided as it is, without warranties of any kind. It may be unavailable, and
+        locations, devices and reading times are estimates that can be wrong or missing. Keep your
+        own copy of your documents. As far as the law allows, we are not liable for indirect or
+        consequential losses from using the service.
+      </p>
 
-          <article>
-            <h2 className="text-lg font-bold text-white mb-2">4. Disclaimer &amp; Limitation of Liability</h2>
-            <p>
-              Sentinel Vision is provided &quot;AS IS&quot; without warranties of any kind. We do not guarantee uninterrupted availability, data loss prevention, or 100% precision of geolocation data. In no event shall Sentinel Vision be liable for indirect, incidental, or consequential damages.
-            </p>
-          </article>
+      <h2>Privacy</h2>
+      <p>
+        The <Link href="/privacy" className="text-link">privacy policy</Link> explains what we record and why.
+      </p>
 
-          <article>
-            <h2 className="text-lg font-bold text-white mb-2">5. Changes to Terms</h2>
-            <p>
-              We reserve the right to update these terms at any time. Continued use of the Service following modifications constitutes acceptance of the revised terms.
-            </p>
-          </article>
-        </section>
-      </main>
-    </div>
+      <h2>Changes and contact</h2>
+      <p>
+        If these terms change, the new version appears here with a new date. Questions go
+        to <a href={`mailto:${CONTACT_EMAIL}`} className="text-link">{CONTACT_EMAIL}</a>.
+      </p>
+    </LegalPage>
   );
 }

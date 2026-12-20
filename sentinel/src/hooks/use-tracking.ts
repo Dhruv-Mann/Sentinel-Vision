@@ -1,127 +1,81 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 
-/**
- * Detect a coarse device type from the User-Agent string.
- */
-function getDeviceType(): string {
-  if (typeof navigator === "undefined") return "unknown";
-  const ua = navigator.userAgent.toLowerCase();
-  if (/tablet|ipad|playbook|silk/.test(ua)) return "tablet";
-  if (/mobile|iphone|ipod|android.*mobile|windows phone/.test(ua))
-    return "mobile";
-  return "desktop";
-}
+const HEARTBEAT_MS = 15_000;
 
-/** Parse browser name from User-Agent (client-side). */
-function getBrowser(): string {
-  if (typeof navigator === "undefined") return "unknown";
-  const ua = navigator.userAgent;
-  if (/edg\//i.test(ua)) return "Edge";
-  if (/opr\//i.test(ua) || /opera/i.test(ua)) return "Opera";
-  if (/chrome\//i.test(ua) && !/chromium/i.test(ua)) return "Chrome";
-  if (/safari\//i.test(ua) && !/chrome/i.test(ua)) return "Safari";
-  if (/firefox\//i.test(ua)) return "Firefox";
-  return "Other";
-}
-
-/** Parse OS from User-Agent (client-side). */
-function getOS(): string {
-  if (typeof navigator === "undefined") return "unknown";
-  const ua = navigator.userAgent;
-  if (/windows/i.test(ua)) return "Windows";
-  if (/macintosh|mac os/i.test(ua)) return "macOS";
-  if (/android/i.test(ua)) return "Android";
-  if (/iphone|ipad|ipod/i.test(ua)) return "iOS";
-  if (/linux/i.test(ua)) return "Linux";
-  return "Other";
+function hasOptedOut(): boolean {
+  const nav = navigator as Navigator & { globalPrivacyControl?: boolean };
+  return nav.doNotTrack === "1" || nav.globalPrivacyControl === true;
 }
 
 /**
- * Silent analytics tracking hook.
+ * Records one view of a resume and how long it was actually on screen.
  *
- * - On mount: POSTs to /api/track to insert a `view` event.
- * - Every 5 s: POSTs a heartbeat to update `duration_seconds`.
- * - On unmount: clears the heartbeat interval.
- *
- * Uses a server-side API route (which uses the service-role key) so
- * anonymous/unauthenticated viewers don't hit RLS permission errors.
- *
- * A ref guard ensures the INSERT fires only once per component lifecycle
- * (safe under React 18 Strict Mode double-mount in development).
+ *  - Nothing is sent if the browser asks not to be tracked.
+ *  - The view is recorded when the tab first becomes visible, so a link opened
+ *    in a background tab and never looked at doesn't count.
+ *  - The clock stops while the tab is hidden.
+ *  - The total is sent every 15 s, and when the tab is hidden or closed. That
+ *    uses sendBeacon, which still goes out while the page is being torn down.
  */
 export function useTracking(resumeId: string) {
-  const eventIdRef = useRef<string | null>(null);
-  const hasFiredRef = useRef(false);
-
   useEffect(() => {
-    // Respect Do Not Track (DNT) & Global Privacy Control (GPC)
-    const isDNT =
-      typeof navigator !== "undefined" &&
-      (navigator.doNotTrack === "1" ||
-        (navigator as unknown as { globalPrivacyControl?: boolean }).globalPrivacyControl === true ||
-        (window as unknown as { doNotTrack?: string }).doNotTrack === "1");
+    if (hasOptedOut()) return;
 
-    if (isDNT) {
-      console.log("[Sentinel Privacy] Respecting browser Do Not Track (DNT) / GPC signal. Analytics disabled.");
-      return;
-    }
+    let eventId: string | null = null;
+    let started = false;
+    let visibleMs = 0;
+    let visibleSince: number | null = null;
+    let lastSent = 0;
 
-    if (hasFiredRef.current) return;
-    hasFiredRef.current = true;
-
-    let intervalId: ReturnType<typeof setInterval> | null = null;
-    let cancelled = false;
-
-    async function init() {
+    async function recordView() {
+      started = true;
       try {
-        // 1. Fire the initial "view" event via the API route
         const res = await fetch("/api/track", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            resume_id: resumeId,
-            event_type: "view",
-            device_type: getDeviceType(),
-            browser: getBrowser(),
-            os: getOS(),
-            duration_seconds: 0,
-          }),
+          body: JSON.stringify({ resume_id: resumeId, touch: navigator.maxTouchPoints > 1 }),
         });
-
-        if (!res.ok || cancelled) return;
-
-        const { id } = await res.json();
-        eventIdRef.current = id;
-
-        // 2. Heartbeat: bump duration_seconds every 5 s
-        let elapsed = 0;
-        intervalId = setInterval(async () => {
-          elapsed += 5;
-          if (!eventIdRef.current) return;
-
-          await fetch("/api/track", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              event_id: eventIdRef.current,
-              resume_id: resumeId,
-              event_type: "view",
-              duration_seconds: elapsed,
-            }),
-          });
-        }, 5_000);
-      } catch (err) {
-        console.error("Tracking error:", err);
+        if (res.status === 200) eventId = (await res.json()).id;
+      } catch {
+        // Analytics must never get in the way of reading the resume.
       }
     }
 
-    init();
+    function sendDuration() {
+      if (!eventId) return;
+      const current = visibleSince === null ? 0 : performance.now() - visibleSince;
+      const seconds = Math.floor((visibleMs + current) / 1000);
+      if (seconds <= lastSent) return;
+      lastSent = seconds;
+      navigator.sendBeacon(
+        "/api/track",
+        JSON.stringify({ resume_id: resumeId, event_id: eventId, duration_seconds: seconds }),
+      );
+    }
+
+    function handleVisibility() {
+      if (document.visibilityState === "visible") {
+        visibleSince ??= performance.now();
+        if (!started) void recordView();
+      } else if (visibleSince !== null) {
+        sendDuration();
+        visibleMs += performance.now() - visibleSince;
+        visibleSince = null;
+      }
+    }
+
+    // Deferred, so React's double-mount in development records one view, not two.
+    const startTimer = setTimeout(handleVisibility, 0);
+    const heartbeat = setInterval(sendDuration, HEARTBEAT_MS);
+    document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
-      cancelled = true;
-      if (intervalId) clearInterval(intervalId);
+      clearTimeout(startTimer);
+      clearInterval(heartbeat);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      sendDuration();
     };
   }, [resumeId]);
 }
