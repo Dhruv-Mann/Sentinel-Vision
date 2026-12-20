@@ -1,18 +1,15 @@
+import type { Metadata } from "next";
 import Navbar from "@/components/navbar";
+import { SiteFooter } from "@/components/site-chrome";
 
-/**
- * Layout for all /dashboard/* routes.
- * Wraps children with the authenticated navbar.
- */
-export default function DashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export const metadata: Metadata = { title: "Dashboard" };
+
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
-    <>
+    <div className="flex min-h-dvh flex-col">
       <Navbar />
-      {children}
-    </>
+      <div className="flex-1">{children}</div>
+      <SiteFooter />
+    </div>
   );
 }

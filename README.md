@@ -1,536 +1,101 @@
-# 🎯 Sentinel-Vision – Resume Intelligence Platform
+# Sentinel Vision
 
-[![Live Demo](https://img.shields.io/badge/demo-online-green?logo=vercel&style=for-the-badge)](https://sentinel-vision-five.vercel.app)
+Share your resume as a link, and see when it is opened, roughly where, on what device and for how long.
 
+**Live site:** https://sentinel-vision-five.vercel.app
 
-> **Turn your resume into a data source.** Know exactly who's viewing your resume, where they're from, what device they're using, and how engaged they are. Real-time analytics for job seekers who want an unfair advantage.
+Built with Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Supabase (Postgres, Auth, Storage) and Resend. Hosted on Vercel.
 
+## What it does
 
+- Upload a PDF and get a link such as `/view/jane-doe-cv`. You can change the address.
+- Set the link to expire after 1 to 7 months, turn it off at any time, or leave it on.
+- See each time it was opened: time, approximate location, device, browser and time on screen. Export it as CSV.
+- Optionally get an email when a resume is opened.
 
-[![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)](https://www.typescriptlang.org/)
-[![Supabase](https://img.shields.io/badge/Supabase-Postgres-green?logo=supabase)](https://supabase.com/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind-CSS-38B2AC?logo=tailwind-css)](https://tailwindcss.com/)
-[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+## How it works
 
----
-
-## 🚀 What's the Problem?
-
-You spent hours perfecting your resume. You send it to companies. Then... silence. 
-
-- Did they even open it?
-- How long did they spend reading it?
-- Are they checking your LinkedIn right now?
-- Were they on mobile or desktop?
-- Which city are they from?
-
-**You know nothing.** Sentinel changes that.
-
----
-
-## ✨ What Sentinel Does
-
-Sentinel embeds invisible tracking into your resume link. When someone opens your resume, you get actionable insights:
-
-| Feature | Details |
-|---------|---------|
-| **👤 Viewer Identity** | Approximate Location (city/country), anonymized IP subnet, device type |
-| **⏱️ Engagement Time** | Exactly how long they spent reading your resume |
-| **📊 Analytics Dashboard** | Review views, duration, location, and device trends |
-| **🛡️ GDPR & CCPA Ready** | IP Anonymization (masked host octets), DNT/GPC opt-out support, Privacy Policy |
-| **📱 Responsive Design** | Track on any device, accessible anywhere |
-| **⏰ Link Expiry** | Set custom expiry (1–7 months) or permanent links |
-| **🛑 Kill Switch** | Instantly terminate any shared link with one click |
-| **🎨 Distinctive UI** | Neo-brutalist visual system with custom UI primitives |
-
----
-
-## 🏗️ Tech Stack (Production-Ready)
-
-<table>
-  <tr>
-    <td><strong>Frontend</strong></td>
-    <td>Next.js 16 (App Router), React 19, TypeScript 5, Tailwind CSS 4</td>
-  </tr>
-  <tr>
-    <td><strong>Backend</strong></td>
-    <td>Next.js API Routes (serverless), Node.js</td>
-  </tr>
-  <tr>
-    <td><strong>Database</strong></td>
-    <td>Supabase (PostgreSQL)</td>
-  </tr>
-  <tr>
-    <td><strong>Authentication</strong></td>
-    <td>Supabase Auth (email/password, OTP verification/recovery)</td>
-  </tr>
-  <tr>
-    <td><strong>Security</strong></td>
-    <td>Row-Level Security (RLS), service-role policies</td>
-  </tr>
-  <tr>
-    <td><strong>Hosting</strong></td>
-    <td>Vercel (edge functions, auto-scaling)</td>
-  </tr>
-  <tr>
-    <td><strong>UI Components</strong></td>
-    <td>Reusable Badge/Button/Card/Input/Skeleton primitives, Lucide icons, CVA</td>
-  </tr>
-</table>
-
----
-
-## 📊 How It Works
-
-### For Job Seekers:
-1. **Upload** your resume to Sentinel
-2. **Share** the public link anywhere (LinkedIn, job applications, emails)
-3. **Monitor** analytics on your dashboard
-4. **Gain insights** to improve your job search strategy
-
-### Under the Hood:
 ```
-┌─────────────┐     ┌──────────────┐     ┌─────────────────┐
-│  Recruiter  │────▶│ Resume Link  │────▶│ Tracking Beacon │
-└─────────────┘     └──────────────┘     └─────────────────┘
-                                               │
-                                               ▼
-                                    ┌──────────────────────┐
-                                    │  Collect Metadata:   │
-                                    │  • Geo-location      │
-                                    │  • Device info       │
-                                    │  • Engagement time   │
-                                    │  • Browser + OS      │
-                                    └──────────────────────┘
-                                               │
-                                               ▼
-                                    ┌──────────────────────┐
-                                    │  Store in Supabase   │
-                                    │  (event logging)     │
-                                    └──────────────────────┘
-                                               │
-                                               ▼
-                                    ┌──────────────────────┐
-                                    │ Job Seeker Dashboard │
-                                    │ (analytics insights) │
-                                    └──────────────────────┘
+                        Browser                                   Server                          Supabase
+Owner   ── dashboard ──────────────────────────────────────────────────────────────▶  Postgres + Storage
+           (user's own session; row-level security decides what it may touch)
+
+Viewer  ── GET /view/<slug> ──────▶  page checks expiry and ownership,  ───────────▶  signed file URL
+                                     using the service-role key                       (valid 10 minutes)
+        ── POST /api/track ───────▶  validates, rate-limits, inserts    ───────────▶  analytics_events
+                                     then emails the owner (Resend)
 ```
 
----
+There are two ways in to the data, with different rules:
 
-## 🎯 Key Features
+1. **Signed-in owners** talk to Supabase straight from the browser with the public key. Row-level security in Postgres limits them to their own rows and files.
+2. **Anonymous viewers** never talk to the database. They reach the server, which uses the service-role key. That key bypasses row-level security, so the server code does its own checks.
 
-### 📍 **Geolocation Intelligence**
-- See which cities/countries your viewers are from
-- Identify hiring hotspots and geographic interest
+### Where things are
 
-### 📱 **Device Detection**
-- Mobile, Desktop, or Tablet classification
-- Optimize resume design for each platform
+| Path (in `sentinel/`) | Purpose |
+| --- | --- |
+| `src/proxy.ts` | Runs before each page: Content-Security-Policy, and redirects for `/dashboard` and `/login` |
+| `src/app/view/[id]/page.tsx` | Public resume page. Checks the link, then creates a temporary file URL |
+| `src/app/api/track/route.ts` | Records views and time on screen |
+| `src/app/auth/callback/route.ts` | Where the link in a confirmation email lands |
+| `src/app/dashboard/` | The owner's list, the record for each resume, and the delete action |
+| `src/hooks/use-tracking.ts` | Browser side of tracking: one view, then its visible time |
+| `src/lib/` | Shared logic, the email sender and the three Supabase clients |
+| `supabase/schema.sql` | Tables, constraints, row-level security and storage rules |
+| `tests/` | Unit tests for `src/lib` |
 
-### ⏱️ **Engagement Metrics**
-- Precise time-on-page tracking
-- Identify which sections capture attention
+## Security
 
-### 🔒 **Privacy, Security & Legal Compliance**
-- **GDPR & CCPA Compliant**: IP addresses are anonymized (host octet zeroed out: `192.168.1.0`) prior to DB storage; zero raw PII persisted.
-- **Do Not Track (DNT) & Global Privacy Control (GPC)**: Respects browser opt-out signals automatically on both client and server.
-- **HTTPS-Only Geolocation**: Resolves location via Vercel/Cloudflare edge headers and secure HTTPS APIs—no cleartext HTTP leaks.
-- **Row-Level Security (RLS)**: Hardened database policies restrict inserts exclusively to authenticated server-side API routes.
-- **Legal Framework**: Published Privacy Policy (`/privacy`), Terms of Service (`/terms`), and transparent viewer notices.
+- **Private files.** The storage bucket is private. Files are only reachable through a signed URL made after the link has been checked, so turning a link off also cuts off the file. A URL that was already handed out works for up to 10 minutes more.
+- **Row-level security** on both tables and on storage. Views can't be written with the public key, and owners can't change which file a resume points to.
+- **Tracking API.** Device and location come from request headers, never from the request body. Reading time can only grow, and never past the time that has really elapsed. Limits apply per address and per resume.
+- **Content-Security-Policy** with a new nonce per request, so injected scripts don't run. Also `X-Frame-Options`, `nosniff`, a referrer policy and HSTS.
+- **Redirects** after sign-in only go to paths on this site.
+- **Session cookies** are readable by JavaScript, because the browser client needs them. This is how Supabase's SSR library works, and it is why the Content-Security-Policy matters.
 
-### ⏰ **Link Expiry & Kill Switch**
-- Set link lifetime from 1–7 months, or permanent
-- Instantly revoke any shared link with the kill switch
-- Expired links show a clean "Link Expired" page
+## Privacy
 
-### 🎨 **Visual System**
-- Clean, high-contrast neo-brutalist UI direction
-- Consistent component primitives for inputs, cards, buttons, badges, and skeleton states
-- Responsive layouts tuned for dashboard and public resume views
+Viewers see a notice on every resume page. Their IP address is not stored, no cookies are set, and nothing is recorded if the browser sends Do Not Track or Global Privacy Control. No third party is contacted from the resume page apart from the file storage. See `/privacy`.
 
-### ⚡ **Analytics Visibility**
-- Dashboard summary for total views, average duration, and top-performing resumes
-- Per-resume breakdown with exportable CSV reports
+## Running it
 
----
-
-## 🚀 Quick Start
-
-### Prerequisites
-- Node.js 18+ (LTS recommended)
-- npm or yarn package manager
-- Supabase account (free tier supported at [supabase.com](https://supabase.com))
-- Vercel account (optional, for deployment at [vercel.com](https://vercel.com))
-
-### Installation
-
-**1. Clone the repository**
+You need Node.js 22.18 or later and a Supabase project.
 
 ```bash
 git clone https://github.com/Dhruv-Mann/Sentinel-Vision.git
 cd Sentinel-Vision/sentinel
 npm install
-```
-
-**2. Set up Supabase**
-
-Go to [supabase.com](https://supabase.com) and create a free project.
-
-In your Supabase dashboard:
-- Navigate to **Settings → API**
-- Copy your `anon` key and `project_url`
-
-**3. Configure environment variables**
-
-Create `sentinel/.env.local` (if it does not already exist):
-
-Fill in your Supabase credentials:
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=your_project_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
-SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
-# Optional: email view notifications
-RESEND_API_KEY=your_resend_api_key
-RESEND_FROM_EMAIL="Sentinel <onboarding@resend.dev>"
-```
-
-`RESEND_*` variables are optional and only needed for email notifications.
-
-**4. Initialize the database**
-
-In your Supabase dashboard, go to **SQL Editor** and run the full schema:
-
-```sql
--- Copy contents of sentinel/supabase/schema.sql and paste here into SQL Editor
-```
-
-Or use the Supabase CLI:
-
-```bash
-cd sentinel
-npm install -g supabase
-supabase link --project-ref your_project_ref
-supabase db push
-```
-
-**5. Run the development server**
-
-```bash
+cp .env.example .env.local   # then fill in the values
 npm run dev
-# or if you're in the root directory:
-cd sentinel && npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+In Supabase:
 
----
+1. Run all of `supabase/schema.sql` in the SQL Editor. It is safe to run again, and it upgrades older databases.
+2. Under **Authentication > URL Configuration**, set the site URL and add `<your site>/auth/callback` to the redirect URLs.
+3. Under **Authentication > Email Templates**, include `{{ .Token }}` in the "Confirm signup" and "Reset password" emails. The sign-in page asks for that code.
+4. Under the password settings, require at least 8 characters with mixed case, a digit and a symbol. The rule in the form is only a hint.
 
-## 📂 Project Architecture
+| Command | |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run build` | Production build |
+| `npm test` | Unit tests |
+| `npm run typecheck` / `npm run lint` | Static checks |
 
-```
-src/
-├── app/                              # Next.js App Router
-│   ├── page.tsx                      # Hero landing page
-│   ├── privacy/page.tsx              # GDPR/CCPA Privacy Policy
-│   ├── terms/page.tsx                # Terms of Service
-│   ├── auth/
-│   │   └── callback/route.ts         # Auth callback handler
-│   ├── login/page.tsx                # Sign in/sign up/recovery flows
-│   ├── dashboard/
-│   │   ├── page.tsx                  # Dashboard with analytics stats
-│   │   ├── layout.tsx                # Authenticated layout wrapper
-│   │   └── resume/[id]/page.tsx      # Per-resume analytics detail
-│   ├── view/[id]/page.tsx            # Public resume viewer (+ privacy footer & expiry check)
-│   └── api/
-│       └── track/route.ts            # Tracking beacon endpoint (anonymized IP + DNT)
-│
-├── components/
-│   ├── navbar.tsx                    # Main navigation header
-│   ├── pdf-viewer.tsx                # PDF resume renderer
-│   ├── ui/
-│   │   ├── badge.tsx                 # Badge primitive
-│   │   ├── button.tsx                # Button primitive
-│   │   ├── card.tsx                  # Card primitive
-│   │   ├── input.tsx                 # Input primitive
-│   │   └── skeleton.tsx              # Loading skeleton primitive
-│   └── dashboard/
-│       ├── resume-card.tsx           # Card with expiry picker & kill switch
-│       └── upload-button.tsx         # Resume upload handler
-│
-├── hooks/
-│   └── use-tracking.ts               # Tracking logic hook
-│
-├── lib/
-│   ├── utils.ts                      # cn() helper (clsx + tailwind-merge)
-│   ├── supabase.ts                   # Client-side Supabase client
-│   ├── supabase-server.ts            # Server-side Supabase client
-│   └── supabase-admin.ts             # Admin service-role client
-│
-└── types/
-    ├── database.types.ts             # Auto-generated DB types
-    └── index.ts                      # Type aliases
+### Deploying
 
-supabase/
-└── schema.sql                        # Full DB schema + RLS policies
+Import the repository in Vercel, set the root directory to `sentinel`, and add the variables from `.env.example`. When upgrading an existing site, **deploy first and run `schema.sql` afterwards**.
 
-public/                               # Static assets
-```
+Email only reaches other users once you verify a domain in Resend and set `RESEND_FROM_EMAIL`.
 
----
+## Known limits
 
-## 🗄️ Database Schema
+- Location comes from headers that Vercel adds, so it shows as "Unknown" in development or on other hosts.
+- The per-address rate limit is kept in memory by each server instance. The per-resume limit is enforced through the database.
+- The dashboard adds up views in the browser. With very many views, that belongs in a database function.
 
-### `resumes` Table
+## License
 
-Stores uploaded resumes and metadata.
-
-| Column | Type | Constraints | Notes |
-|--------|------|-------------|-------|
-| `id` | UUID | PRIMARY KEY | Auto-generated |
-| `user_id` | UUID | FK → `auth.users` | Resume owner |
-| `file_url` | TEXT | NOT NULL | Uploaded resume URL (Supabase Storage) |
-| `title` | TEXT | DEFAULT 'Untitled Resume' | Custom resume title |
-| `slug` | TEXT | UNIQUE | Shareable URL slug |
-| `notify_on_view` | BOOLEAN | DEFAULT true | Enable email notification on new views |
-| `expires_at` | TIMESTAMPTZ | Nullable | Link expiry timestamp (null = permanent) |
-| `created_at` | TIMESTAMPTZ | DEFAULT now() | Creation timestamp |
-
-### `analytics_events` Table
-
-Tracks viewer interactions and metrics.
-
-| Column | Type | Constraints | Notes |
-|--------|------|-------------|-------|
-| `id` | UUID | PRIMARY KEY | Auto-generated |
-| `resume_id` | UUID | FK → `resumes` | Associated resume |
-| `event_type` | TEXT | NOT NULL | `view` / `scroll` / `exit` |
-| `ip_address` | INET | Nullable | Viewer's IP (for geo-lookup) |
-| `city` | TEXT | Nullable | Geo-resolved city |
-| `country` | TEXT | Nullable | Geo-resolved country |
-| `device_type` | TEXT | DEFAULT 'unknown' | `mobile` / `desktop` / `tablet` |
-| `browser` | TEXT | Nullable | Parsed browser name |
-| `os` | TEXT | Nullable | Parsed operating system |
-| `duration_seconds` | INTEGER | DEFAULT 0 | Time spent on resume |
-| `timestamp` | TIMESTAMPTZ | DEFAULT now() | Event timestamp |
-
-### 🔒 Row-Level Security (RLS)
-
-**`resumes` Table:**
-- ✅ Users can SELECT/INSERT/UPDATE/DELETE only their own resumes
-- ✅ Public resume viewing is handled server-side via service-role access in `/view/[id]`
-
-```sql
--- Enable on resumes table
-ALTER TABLE resumes ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "Users can view their own resumes"
-  ON resumes FOR SELECT
-  USING (auth.uid() = user_id);
-
-CREATE POLICY "Users can insert own resumes"
-  ON resumes FOR INSERT
-  WITH CHECK (auth.uid() = user_id);
-
-CREATE POLICY "Users can update own resumes"
-  ON resumes FOR UPDATE
-  USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
-
-CREATE POLICY "Users can delete own resumes"
-  ON resumes FOR DELETE
-  USING (auth.uid() = user_id);
-```
-
-**`analytics_events` Table:**
-- ✅ Only resume owners can view analytics events for their resumes
-- ✅ Tracking API uses service-role key (bypasses RLS) for privacy
-
-```sql
--- Enable on analytics_events table
-ALTER TABLE analytics_events ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "Users can only view their own resume analytics"
-  ON analytics_events FOR SELECT
-  USING (
-    resume_id IN (
-      SELECT id FROM resumes WHERE auth.uid() = user_id
-    )
-  );
-```
-
----
-
-## 🌐 API Endpoints
-
-### `POST /api/track`
-
-Records analytics events when a resume is viewed.
-
-**Request Body:**
-```json
-{
-  "resume_id": "uuid-of-resume",
-  "event_type": "view|scroll|exit",
-  "device_type": "mobile|desktop|tablet",
-  "browser": "Chrome",
-  "os": "Windows",
-  "duration_seconds": 45,
-  "event_id": "uuid-for-update" // optional, for heartbeat updates
-}
-```
-
-**Response:**
-```json
-{
-  "id": "uuid-of-created-event"
-}
-```
-
-**Authentication:** Uses service-role key (backend only)
-
----
-
-## 💾 Free Tier Limits
-
-| Resource | Vercel Free | Supabase Free |
-|----------|-------------|---------------|
-| **Bandwidth** | 100 GB/month | — |
-| **Serverless Functions** | 100 GB-hours | — |
-| **Database Size** | — | 500 MB |
-| **Active Users (MAU)** | — | 50,000 |
-| **Edge Functions** | — | 500K invocations |
-| **Storage** | — | 1 GB |
-
-💡 **Start free, scale when you need to.** Most job seekers stay well within these limits.
-
----
-
-## 🔒 Security Considerations
-
-### Authentication
-- Uses Supabase Auth with email/password, email verification, and password recovery
-- Session tokens managed securely via HTTP-only cookies
-- Protected routes via middleware
-
-### Data Privacy
-- ✅ No personal data from viewers is stored (just metrics)
-- ✅ No third-party advertising networks
-- ✅ Built with privacy-first defaults
-- ✅ Users can export or delete their data anytime
-
-### Backend Security
-- Service-role key stored securely in environment variables
-- API routes validate `resume_id` before processing
-- RLS policies prevent unauthorized data access
-
----
-
-## 🚀 Deployment
-
-### Deploy to Vercel (Recommended)
-
-1. Push your code to GitHub
-2. Import project on [Vercel Dashboard](https://vercel.com/dashboard)
-3. Set environment variables in project settings
-4. Click **Deploy**
-
-```bash
-# One-liner deployment
-vercel --prod
-```
-
-### Environment Variables for Production
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=your_production_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_production_anon_key
-SUPABASE_SERVICE_ROLE_KEY=your_production_service_role_key
-# Optional (email notifications)
-RESEND_API_KEY=your_resend_api_key
-RESEND_FROM_EMAIL="Sentinel <onboarding@resend.dev>"
-```
-
----
-
-## 📈 Growth Roadmap
-
-### v1.0 (Current)
-- ✅ Resume upload and sharing
-- ✅ Real-time analytics dashboard
-- ✅ Geolocation tracking
-- ✅ Device detection
-- ✅ Link expiry (1–7 months + permanent)
-- ✅ Kill switch — instantly terminate shared links
-- ✅ Email notification support for new views (optional via Resend)
-- ✅ Reusable UI primitives and responsive layouts
-- ✅ CSV export for analytics
-
-### v1.1 (Planned)
-- 📋 Advanced metrics (scroll depth, heatmaps)
-- 🔔 Notification preferences (toggle and cadence controls)
-- 📊 Export analytics as PDF
-
-### v2.0 (Future)
-- 💬 AI-powered resume suggestions
-- 🤝 Recruiter collaboration workspace
-- 📧 Direct messaging with viewers
-- 💰 Subscription for premium analytics
-
----
-
-## 🤝 Contributing
-
-We love contributions! Whether it's bug fixes, features, or documentation, feel free to:
-
-1. **Fork** the repository
-2. **Create** a feature branch (`git checkout -b feature/amazing-feature`)
-3. **Commit** your changes (`git commit -m 'Add amazing feature'`)
-4. **Push** to the branch (`git push origin feature/amazing-feature`)
-5. **Open** a Pull Request
-
-Please ensure your code follows our style guide and includes tests where applicable.
-
----
-
-## 📝 License
-
-This project is licensed under the MIT License – see the [LICENSE](LICENSE) file for details.
-
----
-
-## 💬 Questions or Feedback?
-
-Have an idea? Found a bug? Want to chat about the project?
-
-- **Open an issue** for bug reports and feature requests
-- **Discussions** for questions and general feedback
-- **Email** dhruvmann139@gmail.com
-
----
-
-## 🎓 What You'll Learn
-
-Building Sentinel teaches you:
-
-✅ **Modern Web Development**: Next.js 16, React 19, TypeScript 5  
-✅ **Frontend System Design**: Reusable component primitives and consistent design tokens  
-✅ **Database Design**: PostgreSQL, RLS policies, relational schemas  
-✅ **Analytics Interfaces**: Charts, summaries, and export flows for resume engagement  
-✅ **Full-Stack Development**: From frontend UI to backend logic  
-✅ **Authentication & Security**: Service roles, data privacy  
-✅ **Geolocation & Device Detection**: IP-based location, user-agent parsing  
-✅ **Serverless Deployment**: Vercel and edge functions  
-✅ **SaaS Product Development**: From concept to deployment
-
----
-
-**Made with ❤️ by Dhruv Mann, for developers and job seekers.**
-
-Give a ⭐ if you find this useful!
-
-[⭐ Star on GitHub](https://github.com/Dhruv-Mann/Sentinel-Vision) | [🚀 Try the Live Demo](https://sentinel-vision-five.vercel.app)
-
-
+MIT, see [LICENSE](LICENSE). Questions: dhruvmann139@gmail.com

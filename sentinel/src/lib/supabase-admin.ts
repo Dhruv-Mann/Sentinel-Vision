@@ -1,23 +1,14 @@
-import { createServerClient } from "@supabase/ssr";
+import "server-only";
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@/types/database.types";
 
 /**
- * Supabase Admin client using the **service-role** key.
- *
- * ⚠️  NEVER expose this on the client. Use only in Route Handlers
- *     and Server Actions that need elevated privileges (e.g. writing
- *     analytics events on behalf of anonymous visitors).
- *
- * Usage:
- *   import { supabaseAdmin } from "@/lib/supabase-admin";
- *   await supabaseAdmin.from("analytics_events").insert({ ... });
+ * Supabase client with the service-role key. It BYPASSES row-level security,
+ * so every caller has to do its own permission checks. The "server-only"
+ * import makes the build fail if this file ever reaches a browser bundle.
  */
-export const supabaseAdmin = createServerClient(
+export const supabaseAdmin = createClient<Database>(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!,
-  {
-    cookies: {
-      getAll: () => [],
-      setAll: () => {},
-    },
-  },
+  { auth: { persistSession: false, autoRefreshToken: false } },
 );
